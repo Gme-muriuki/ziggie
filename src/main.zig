@@ -83,4 +83,47 @@ pub fn main() !void {
     }
 
     std.debug.print("Total length of type names: {}\n", .{sam});
+
+    // Optional types: Because life( and code) isn't always certain
+
+    const maybeValue: ?i32 = 10;
+
+    if (maybeValue) |value| {
+        std.debug.print("The number is {}\n", .{value});
+    } else {
+        std.debug.print("No number available \n", .{});
+    }
+
+    const furnature = [_]?i32{ 1, null, 3, null, 5 };
+    var fan: i32 = 0;
+
+    for (furnature) |furn| {
+        if (furn) |notfurn| {
+            fan += notfurn;
+        } else {
+            std.debug.print("Encountered a null value. \n", .{});
+        }
+    }
+
+    std.debug.print("Sum of all non-null values: {}\n", .{fan});
+
+    light: switch (@as(u8, 1)) {
+        1 => {
+            std.debug.print("Light is red. Cars stop \n", .{});
+            continue :light 2; // Transition to Yellow
+        },
+        2 => {
+            std.debug.print("Light is Yellow. Prepare to stop  \n", .{});
+            continue :light 3; // Transition to Green
+        },
+        3 => {
+            std.debug.print("Light is Green. Cars go. \n", .{});
+            continue :light 4; // Transition to Pedestrian crossing
+        },
+        4 => {
+            std.debug.print("Pedestrian crossing activated. Cars stop, people walk. \n", .{});
+            return; // End of cycle.
+        },
+        else => unreachable,
+    }
 }
