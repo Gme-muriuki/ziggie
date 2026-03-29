@@ -1,6 +1,6 @@
 const std = @import("std");
 
-pub fn main() !void {
+pub fn maina() !void {
     std.debug.print("Hello from James the greatest programmer to ever live\n", .{});
 
     const items = [_]i32{ 4, 5, 3, 4, 0 };
@@ -126,4 +126,62 @@ pub fn main() !void {
         },
         else => unreachable,
     }
+
+    defer std.debug.print("Wooh, i am first but I got to be the lastt...", .{});
+    defer std.debug.print("I was the second but I got to be the first", .{});
+
+    std.debug.print("Hello, whatever...", .{});
 }
+
+// ----------------------- Functions for the Efficient Programmer ---------
+
+const MathOp = fn (a: i32, b: i32) i32;
+
+fn applyOperation(op: MathOp, a: i32, b: i32) i32 {
+    return op(a, b);
+}
+
+fn subtract(a: i32, b: i32) i32 {
+    return a - b;
+}
+
+fn add(a: i32, b: i32) i32 {
+    return a + b;
+}
+
+pub fn calculate() void {
+    const difference = applyOperation(subtract, 5, 3);
+    const sum = applyOperation(add, 4, 4);
+
+    std.debug.print("sum: {}, difference: {}\n ", .{ sum, difference });
+}
+
+fn safeDivide(a: i32, b: i32) i32 {
+    if (b != 0) {
+        return a / b;
+    } else {
+        unreachable; // We should never have b == 0 here
+    }
+}
+
+fn getNumber(code: u8) u8 {
+    return switch (code) {
+        1 => 52,
+        2 => 84,
+        else => unreachable,
+    };
+}
+
+// Deferring decisions
+
+pub fn main() void {
+    defer std.debug.print("First defer...\n", .{});
+    defer std.debug.print("Second defer...\n", .{});
+    std.debug.print("I am a deferer function\n", .{});
+}
+
+export fn i_am_hungry() void {
+    std.debug.print("I am going to be rich so soon", .{});
+}
+
+// --------------------------Error Handling---------------------------
