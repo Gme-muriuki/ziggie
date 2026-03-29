@@ -356,3 +356,69 @@ pub fn nasty() !void {
 }
 
 // Errors now.... I promise.
+const NetworkError = error{
+    ConnectionLost,
+    Timeout,
+    InvalidResponse,
+};
+
+fn fetch_data(url: []const u8) ![]const u8 {
+    if (url.len == 0) {
+        return error.InvalidResponse;
+    }
+
+    return "For the love of zig";
+}
+
+pub fn mainer() !void {
+    const data = try fetch_data("i love zig.com");
+
+    std.debug.print("Data received: {s}\n", .{data});
+
+    // Or we I could do
+    _ = fetch_data("") catch |err| {
+        std.debug.print("Failed terribly: {s}\n", .{@errorName(err)});
+    };
+}
+
+const ParseError = error{
+    InvalidFormat,
+    InvalidCharacter,
+};
+
+fn parse_float(input: []const u8) ParseError!f64 {
+    const result = std.fmt.parseFloat(f64, input) catch |err| {
+        return switch (err) {
+            std.fmt.ParseFloatError.InvalidCharacter => err.InvalidCharacter,
+            else => err.InvalidFormat,
+        };
+    };
+
+    return result;
+}
+
+pub fn mainas() !void {
+    const result = std.fmt.parseFloat(f64, "3.1415") catch |err| {
+        std.debug.print("Failed to parse float: {s}\n", .{@errorName(err)});
+        return;
+    };
+
+    std.debug.print("Parsed float: {}\n", .{result});
+}
+
+// The errdefer statement: Cleaning up after errors
+
+fn allocate_resources(alloc: std.mem.Allocator) !*u8 {
+    const buffer = try alloc.alloc(u8, 1024);
+    errdefer alloc.free(buffer);
+
+    // perform operation that might fail
+    parse_float("3.142") catch |err| {
+        // The buffer will be freed automatically if an error occurs.
+        return err;
+    };
+
+    return buffer;
+}
+
+pub fn main() !void {}
