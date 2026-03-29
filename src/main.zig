@@ -170,3 +170,125 @@ test "sentinel-terminated slices" {
     //  => const bad_slice = data[0..data.len :0];
     // => _ = bad_slice;
 }
+
+//  Structs: My own custom data (because I'm special)
+const expect = std.testing.expect;
+
+const Spell = struct {
+    name: []const u8,
+    mana_cost: u32,
+    potency: f32,
+};
+test "defining and using a simple struct " {
+
+    // Initializing a struct literal-just fill in all the fields.
+    const fireball = Spell{
+        .name = "Fireball",
+        .mana_cost = 24,
+        .potency = 0.75,
+    };
+
+    try expect(std.mem.eql(u8, fireball.name, "Fireball"));
+    try expect(fireball.mana_cost == 24);
+    try expect(fireball.potency == 0.75);
+}
+
+// Adding functions to structs
+
+const Wizard = struct {
+    health: f32,
+    mana: u32,
+
+    pub fn attack(self: *Wizard, spell: Spell) bool {
+        if (self.mana < spell.mana_cost) {
+            return false;
+        }
+
+        self.mana -= spell.mana_cost;
+
+        return true;
+    }
+};
+
+test "struct methods" {
+    var goblin = Wizard{ .health = 100.0, .mana = 50 };
+    const frost_bolt = Spell{ .name = "Frost Bolt", .mana_cost = 30, .potency = 0.6 };
+
+    try expect(goblin.attack(frost_bolt) == true);
+    try expect(goblin.mana == 20);
+
+    try expect(goblin.attack(frost_bolt) == false);
+}
+
+// Namespaced declaration and empty structs
+test "struct constants and empty structs" {
+    const Alchemy = struct {
+        pub const BASE_MULTIPLIER = 2.5;
+    };
+    const EmptySpace = struct {
+        pub const PI = 3.142;
+    };
+
+    try expect(@sizeOf(EmptySpace) == 0);
+    try expect(EmptySpace.PI == 3.142);
+
+    const result = 10.0 * Alchemy.BASE_MULTIPLIER;
+    try expect(result == 25.0);
+}
+
+// Field parent pointers
+
+fn boost_mana(mana_ptr: *u32, amount: u32) void {
+    const creature_ptr: *Wizard = @fieldParentPtr("mana", mana_ptr);
+    creature_ptr.mana += amount;
+}
+
+test "field parent pointer" {
+    var elf = Wizard{ .health = 150.0, .mana = 10 };
+    boost_mana(&elf.mana, 40);
+    try expect(elf.mana == 50);
+}
+
+// Default field values done right
+test "default field values" {
+    const Potion = struct {
+        strength: u16 = 10,
+        flavor_rating: u8,
+    };
+
+    // Only specify flavor_rating, strength defaults to 10.
+    const brew = Potion{ .flavor_rating = 8 };
+
+    try expect(brew.strength == 10);
+    try expect(brew.flavor_rating == 8);
+}
+
+// Packed structs
+
+test "packed struct example" {
+    const TinyData = packed struct {
+        high: u4,
+        low: u4,
+    };
+
+    const data = TinyData{ .high = 0xA, .low = 0x5 };
+    try expect(data.high == 0xA);
+    try expect(data.low == 0x5);
+    try expect(@sizeOf(TinyData) == 1);
+}
+
+// Anonymous structs and tuple
+fn check(settings: anytype) !void {
+    try expect(settings.max_health == 200);
+    try expect(settings.respawn_enabled);
+}
+test "anonymous structs" {
+    try check(.{ .max_health = 200, .respawn_enabled = true });
+}
+
+test "tuples" {
+    const hero_stats = .{ 100, 50.5, "strong" };
+    try expect(hero_stats.len == 3);
+    try expect(hero_stats.@"0" == 100);
+    try expect(hero_stats.@"2"[0] == 's');
+}
