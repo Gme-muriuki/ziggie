@@ -174,7 +174,7 @@ fn getNumber(code: u8) u8 {
 
 // Deferring decisions
 
-pub fn main() void {
+pub fn mean() void {
     defer std.debug.print("First defer...\n", .{});
     defer std.debug.print("Second defer...\n", .{});
     std.debug.print("I am a deferer function\n", .{});
@@ -185,3 +185,174 @@ export fn i_am_hungry() void {
 }
 
 // --------------------------Error Handling---------------------------
+// Enums: When you’re tired of magic numbers ruining your day
+
+const Day = enum {
+    Monday,
+    Tuesday,
+    Wednesday,
+    Thursday,
+    Friday,
+    Saturday,
+    Sunday,
+};
+
+pub fn day() !void {
+    const today = Day.Sunday;
+    if (today == .Sunday) {
+        std.debug.print("Guess what? It's hump day!\n", .{});
+    }
+    const yesterday = Day.Saturday;
+    const dayNumber = @intFromEnum(yesterday);
+    std.debug.print("It's day number {d} of the week.\n", .{dayNumber});
+}
+
+const HttpStatus = enum(i32) {
+    OK = 200,
+    NotFound = 404,
+    InternalServerError = 500,
+};
+
+pub fn http() !void {
+    const status = HttpStatus.NotFound;
+    const code = @intFromEnum(status);
+    std.debug.print("HTTP status code: {d}\n", .{code});
+}
+
+const TrafficLight = enum {
+    Red,
+    Yellow,
+    Green,
+
+    pub fn isSafeToGo(self: TrafficLight) bool {
+        return self == TrafficLight.Green;
+    }
+};
+
+pub fn lighter() !void {
+    const light = TrafficLight.Red;
+    if (light.isSafeToGo()) {
+        std.debug.print("Go ahead.\n", .{});
+    } else {
+        std.debug.print("Stop right there...!!\n", .{});
+    }
+}
+
+const ErrorCode = enum {
+    Success,
+    Failure,
+    NetworkTimeout, // Added a new field here. Now won't compile
+};
+
+fn handle_error(code: ErrorCode) !void {
+    switch (code) {
+        .Success => std.debug.print("Operation succeeded", .{}),
+        .Failure => std.debug.print("Operation failed", .{}),
+    }
+}
+
+const ExhaustiveEnum = enum(u16) {
+    Success = 0,
+    Failure = 1,
+    _,
+};
+
+fn handle_exhaustive(code: ExhaustiveEnum) void {
+    switch (code) {
+        .Failure => std.debug.print("Operation failed.", .{}),
+        .Success => std.debug.print("Operation succeeded", .{}),
+        _ => std.debug.print("Unkown error code.", .{}),
+    }
+}
+
+pub fn exh() !void {
+    const errors = ExhaustiveEnum.Failure;
+    handle_exhaustive(errors);
+}
+
+// Enum type information: Dive deeper if you dare
+
+pub fn enuminfo() !void {
+    const info = @typeInfo(Day);
+    const enumInfo = info.@"enum";
+    std.debug.print("Enum tag type: {s}\n", .{@typeName(enumInfo.tag_type)});
+
+    inline for (enumInfo.fields) |field| {
+        std.debug.print("Field: {s}\n", .{field.name});
+    }
+}
+
+// -------------------Unions-----
+
+const Data = union {
+    intValue: i32,
+    floatValue: f64,
+    textValue: []const u8,
+};
+
+pub fn unity() !void {
+    var input_data = Data{ .intValue = 42 };
+    std.debug.print("Integer value: {d}\n", .{input_data.intValue});
+
+    // Change the union to hold a float
+    input_data = Data{ .floatValue = 3.142 };
+    std.debug.print("Floating point value {d}\n", .{input_data.floatValue});
+
+    // Now change it to hold string
+    input_data = Data{ .textValue = "I love zig" };
+    std.debug.print("Text value: {s}\n", .{input_data.textValue});
+}
+
+// -------------------Tagged Unions-----
+const Result = union(enum) {
+    Success: i32,
+    Error: []const u8,
+};
+
+fn calc(input: i32) Result {
+    if (input > 0) {
+        return Result{ .Success = input * 2 };
+    } else {
+        return Result{ .Error = "Input must be non-negative" };
+    }
+}
+
+pub fn tmain() !void {
+    var res = calc(5);
+    switch (res) {
+        .Success => |value| std.debug.print("Calculation result {d}\n", .{value}),
+        .Error => |err| std.debug.print("Error: {s}\n", .{err}),
+    }
+
+    // Modify the payload if it's a success.
+    switch (res) {
+        .Success => |*value| value.* += 5,
+        .Error => |err| std.debug.print("Nasty: {s}\n", .{err}),
+    }
+
+    // Check the updated result
+    switch (res) {
+        .Success => |value| std.debug.print("Updated result: {d}\n", .{value}),
+        .Error => |err| std.debug.print("Same old nasty bug: {s}\n", .{err}),
+    }
+}
+
+const Response = union(enum) {
+    Data: i32,
+    message: []const u8,
+
+    pub fn is_data(self: Response) bool {
+        return @tagName(self) == false;
+    }
+};
+
+pub fn nasty() !void {
+    const resp = Response{ .Data = 100 };
+    if (resp.is_data()) {
+        std.debug.print("Received data: {d}\n", .{resp.Data});
+    } else {
+        std.debug.print("Received message", .{resp.message});
+    }
+}
+
+// Errors now.... I promise.
