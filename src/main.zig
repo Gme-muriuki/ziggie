@@ -529,7 +529,7 @@ pub fn are() !void {
     // No need to free individually; `defer arena.deinit()` will take care of everything
 }
 
-pub fn main() !void {
+pub fn arenaz() !void {
     var arenas = std.heap.ArenaAllocator.init(std.heap.page_allocator);
     defer arenas.deinit();
 
@@ -542,4 +542,223 @@ pub fn main() !void {
         // Reset the arena to reuse memory
         _ = arenas.reset(.retain_capacity);
     }
+}
+
+// ----------------- Standard library ------------------------------
+pub fn more() !void {
+    const alloc = std.heap.FixedBufferAllocator.init(&[1024]u8);
+
+    var list = std.ArrayList(u8).init(alloc);
+    // append
+    try list.append(42);
+    // capacity
+    try list.ensureTotalCapacity(1000);
+
+    // The unmanaged horde
+    const hoader = std.ArrayListUnmanaged(u8){};
+    _ = hoader; // autofix
+    // Me: "I'll handle the allocator  myself, thanks."
+    // Also me: [later, sweating] "Why is there a buffer overflow in production?"
+
+    // Hashmaps
+    var maps = std.AutoHashMap(u32, u32).init(std.mem.Allocator);
+    defer maps.deinit();
+
+    try maps.put(42, 9001);
+    if (maps.get(42)) |value| {
+        std.debug.print("Found it: {}\n", .{value});
+    }
+
+    _ = maps.remove(42);
+}
+
+// File I/O: reading, writing, and wrangling files like a boss
+
+pub fn filer() !void {
+    // Reading files
+    const file = try std.fs.cwd().openFile("secret_plans.txt", .{
+        .read = true,
+    });
+
+    defer file.close();
+}
+
+pub fn files() !void {
+    const alloc = std.heap.page_allocator;
+    const file = try std.fs.cwd().openFile("love.txt", .{});
+    const data = try file.readToEndAlloc(alloc, 1024);
+
+    defer alloc.free(data);
+
+    std.debug.print("File contents: {s}\n", .{data});
+
+    // Writing files
+    const new_file = try std.fs.cwd().createFile("achievements.txt", .{});
+
+    defer new_file.close();
+
+    const message = "Defeated the Boss Monster 3.2s";
+    _ = try new_file.writeAll(message);
+}
+
+const Chess = extern struct {
+    health: u32,
+    mana: u32,
+    level: u16,
+};
+
+pub fn bfile() !void {
+    //save the player state
+    var player = Chess{ .health = 100, .mana = 50, .level = 42 };
+    const cfile = try std.fs.cwd().createFile("chess.txt", .{});
+
+    try cfile.writeAll(std.mem.asBytes(&player));
+
+    // Load it back
+
+    const allocator = std.heap.page_allocator;
+    const saved_data = try cfile.readToEndAlloc(allocator, @sizeOf(Chess));
+
+    const loaded_player = std.mem.bytesToValue(Chess, saved_data);
+
+    std.debug.print("You say what now?? {}\n", .{loaded_player});
+}
+
+pub fn reader() !void {
+    const file = try std.fs.cwd().openFile("love.txt", .{});
+
+    defer file.close();
+    // File sync: The ritual of flushing
+    try file.writeAll("Critical quest data: DO NOT CORRUPT");
+    try file.sync();
+
+    // Sync just the data (metadata can wait)
+    // try file.syncDataOnly();
+
+    // File seeking
+    try file.seekTo(0); // Rewind to the beginning (like a save point)
+    const pos = try file.getPos(); // "Where am I?";
+    _ = pos;
+
+    try file.seekBy(-10); // Step back 10 bytes
+
+    // Error handling
+    const maybe_file = std.fs.cwd().openFile("config.json", .{}) catch |err| {
+        std.debug.print("Failed to open file {s}\n", .{@errorName(err)});
+        return;
+    };
+    _ = maybe_file;
+
+    //  Hard links
+    // Forge a hard link (two files, one soul)
+    try std.fs.cwd().symLink("love.txt", "maybe_love.txt", .{});
+
+    // Break the link (the data survives in Valhalla)
+    try std.fs.cwd().deleteFile("love.txt");
+}
+
+pub fn logger() !void {
+    // Open a file in "append-only" mode
+    const log_file = try std.fs.cwd().createFile("combat.log", .{
+        .append = true,
+    });
+    _ = log_file;
+
+    // Create a file exclusively (fails if it exists)
+    const vault = try std.fs.cwd().createFile("loot.dat", .{
+        .exclusive = true,
+    });
+
+    _ = vault;
+
+    // Truncate a file to zero on open (delete it's content);
+    const clean_slate = try std.fs.cwd().openFile("save.txt", .{ .truncate = true });
+    _ = clean_slate;
+}
+
+// Advanced error recovery: the phoenix protocol
+
+fn write_with_retry(file: std.fs.File, data: []const u8) !void {
+    while (true) {
+        file.writeAll(data) catch |err| {
+            if (err == error.Interrupted) continue; // Retry
+            return err; // Surrender to other errors.
+        };
+        break;
+    }
+}
+
+pub fn stds() !void {
+    // const name = "Zig";
+    // const power_level = 9001;
+
+    // std.debug.print("Name: {s: 0>4}\n", .{name});
+    // std.debug.print("Power level: {d: *<4}\n", .{power_level});
+    var rng = std.Random.DefaultPrng.init(42); // The answer to life, the universe, and bad RNG;
+
+    std.debug.print("Rng: {}\n", .{rng});
+    const damage = rng.random().intRangeAtMost(u16, 1, 100); // Roll for initiative
+
+    std.debug.print("Wow...: {}\n", .{damage});
+
+    // Iterators
+    // std.mem.SplitIterator
+    const data = "Zig, Typescript, Rust, Go";
+    var iter = std.mem.splitAny(u8, data, ",");
+    while (iter.next()) |lang| {
+        std.debug.print("My favourite language: {s}\n", .{lang});
+    }
+
+    // std.mem.TokenIterator
+    const cli_args = " zig build -Doptimize=ReleaseFast ";
+    var iter_tok = std.mem.tokenizeAny(u8, cli_args, " ");
+    while (iter_tok.next()) |build| {
+        std.debug.print("Build args: {s}\n", .{build});
+    }
+
+    // Sorting
+    var enemies = [_]u8{ 'Z', 'D', 'A', 'G' };
+    _ = &enemies;
+
+    std.sort.block(u8, &enemies, {}, comptime std.sort.asc(u8));
+
+    std.debug.print("Sorted: {s}\n", .{enemies});
+}
+
+const Bite = struct {
+    name: []const u8,
+    score: u32,
+};
+
+pub fn main() !void {
+    // var bitten = [_]Bite{
+    //     .{ .name = "Ziggy", .score = 99 },
+    //     .{ .name = "Rusty", .score = 99.5 },
+    // };
+    // // sort by ascending score.
+    // std.sort.block(Bite, &bitten, {}, struct {
+    //     pub fn lessThan(_: void, a: Bite, b: Bite) bool {
+    //         return a.score > b.score;
+    //     }
+    // }.lessThan);
+    const data = [_]u8{ 1, 2, 3, 4, 5 };
+    _ = &data;
+    process_chunk(&data);
+}
+
+fn process_chunk(input: []u8) !void {
+    var timer = try std.time.Timer.start();
+    var i: usize = 0;
+
+    while (i < input.len) {
+        const end = @min(i + 64, input.len);
+        const chunk = input[i..end];
+        for (chunk) |*byte| {
+            if (byte.* == 0xFF) byte.* = 0x00;
+        }
+        i += 64;
+    }
+
+    const elapsed = timer.read();
+    std.debug.print("Processed in {d} ns\n", .{elapsed});
 }
