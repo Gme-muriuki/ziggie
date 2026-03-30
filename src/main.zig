@@ -65,7 +65,7 @@ test "ziggie comp time magic strings" {
     }
 }
 
-pub fn main() !void {
+pub fn oh() !void {
     const all_zero = [_]u16{0} ** 10;
 
     comptime {
@@ -291,4 +291,255 @@ test "tuples" {
     try expect(hero_stats.len == 3);
     try expect(hero_stats.@"0" == 100);
     try expect(hero_stats.@"2"[0] == 's');
+}
+
+test "omg" {
+    std.debug.print("omg! there is no wifi\n", .{});
+}
+
+test "managing player health using pointers" {
+    const npc_health: i32 = 100;
+    const npc_health_ptr = &npc_health;
+    try expect(npc_health_ptr.* == 100);
+    try expect(@TypeOf(npc_health_ptr) == *const i32);
+
+    var player_health: i32 = 150;
+    const player_health_ptr = &player_health;
+    try expect(@TypeOf(player_health_ptr) == *i32);
+
+    player_health_ptr.* -= 20;
+    try expect(player_health_ptr.* == 130);
+    try expect(player_health == 130);
+}
+
+test "upgrading player inventory slots using pointers" {
+    var inventory_slots = [_]u8{ 1, 2, 3, 4, 5, 6 };
+    const slot_ptr = &inventory_slots[2];
+
+    try expect(@TypeOf(slot_ptr) == *u8); // Pointer to a mutable u8
+    try expect(slot_ptr.* == 3);
+
+    slot_ptr.* += 1;
+    try expect(inventory_slots[2] == 4); // 3rd slot is now at level 4
+}
+
+test "debugging spawn points with pointer math" {
+    const spawn_poit_ptr: *usize = @ptrFromInt(0xdeadbee0);
+
+    const addr = @intFromPtr(spawn_poit_ptr);
+    try expect(@TypeOf(addr) == usize);
+    try expect(addr == 0xdeadbee0);
+}
+
+test "open the loot box (pointer casting)" {
+    const loot_bytes = [_]u8{ 0x12, 0x34, 0x56, 0x78 };
+
+    const loot_value_ptr: *const u32 = @alignCast(@ptrCast(&loot_bytes[0]));
+
+    try expect(loot_value_ptr.* == 0x78563412);
+}
+
+test "bitCast for decoding item ID" {
+    const item_id: u32 = 0x12345678;
+    const item_id_bytes: [4]u8 = @bitCast(item_id);
+
+    try expect(item_id_bytes[0] == 0x78);
+    try expect(item_id_bytes[1] == 0x56);
+    try expect(item_id_bytes[2] == 0x34);
+    try expect(item_id_bytes[3] == 0x12);
+}
+
+test "slice syntax on pointers" {
+    var y: i32 = 5678;
+    const y_ptr = &y;
+    const y_array_ptr = y_ptr[0..1];
+    const y_many_ptr: [*]i32 = y_array_ptr;
+
+    try expect(@TypeOf(y_many_ptr) == [*]i32);
+    try expect(y_many_ptr[0] == 5678);
+}
+
+test "pointer arithmetic" {
+    const arr = [_]i32{ 1, 2, 3, 4 };
+    var ptr: [*]const i32 = &arr;
+
+    try expect(ptr[0] == 1);
+    ptr += 1; // move forward one element.
+    try expect(ptr[0] == 2);
+}
+
+// Allocators in Zig
+
+fn enchanted_sword(alloc: std.mem.Allocator) std.mem.Allocator.Error![]u8 {
+    var sword_stats = [5]u8{ 'S', 'l', 'a', 's', 'h' };
+    const stats_cpy = try alloc.alloc(u8, sword_stats.len);
+
+    @memcpy(stats_cpy, &sword_stats);
+
+    return stats_cpy;
+}
+
+const Sword = struct {
+    stats: []u8,
+
+    pub fn init(allocator: std.mem.Allocator, stats: []const u8) !*Sword {
+        // Allocate memory for the struct
+        const sword_ptr = try allocator.create(Sword);
+        errdefer allocator.destroy(sword_ptr);
+
+        // Allocate memroy for the sword stats
+        sword_ptr.stats = try allocator.alloc(u8, stats.len);
+        @memcpy(sword_ptr.stats, stats);
+
+        return sword_ptr;
+    }
+
+    pub fn deinit(self: *Sword, allocator: std.mem.Allocator) void {
+        // Free the memory for the stats.
+        allocator.free(self.stats);
+
+        // Destroy the struct itself
+        allocator.destroy(self);
+    }
+};
+
+//  Testing allocators: std.testing.allocator:
+
+const battleCry = "Victory";
+
+test "Sword initialization and cleanup" {
+    const allocator = std.testing.allocator;
+    const sword_ptr = try Sword.init(allocator, battleCry);
+
+    defer Sword.deinit(sword_ptr, allocator);
+
+    // Ensure the stats were copied correctly
+    try std.testing.expectEqualStrings(battleCry, sword_ptr.stats);
+}
+
+// Handling allocation failures: std.testing.failing_allocator
+
+test "Sword init and deinit" {
+    const alloc = std.testing.failing_allocator;
+    const sword = Sword.init(alloc, battleCry);
+
+    try std.testing.expectError(error.OutOfMemory, sword);
+}
+
+// FixedBufferAllocator: Your first real allocator
+pub fn fbas() !void {
+    var buffer: [1024]u8 = undefined;
+    var fba = std.heap.FixedBufferAllocator.init(&buffer);
+
+    const allocator = fba.allocator();
+
+    const slice = try allocator.alloc(u8, 512); // Allocate 512 bytes
+    defer allocator.free(slice); // Free it when you're done
+
+    std.debug.print("Allocated: {d} bytes from FixedBufferAllocator \n", .{slice.len});
+}
+
+fn cat_alloc(allocator: std.mem.Allocator, a: []const u8, b: []const u8) ![]u8 {
+    const result = try allocator.alloc(u8, a.len + b.len);
+    @memcpy(result[0..a.len], a);
+    @memcpy(result[a.len..], b);
+
+    return result;
+}
+
+test "Concatenating strings with fba" {
+    var buffer: [64]u8 = undefined;
+    var fba = std.heap.FixedBufferAllocator.init(&buffer);
+    const allocator = fba.allocator();
+
+    const hello = "Hello, ";
+    const world = "world!";
+
+    const result = try cat_alloc(allocator, hello, world);
+    defer allocator.free(result);
+
+    try std.testing.expectEqualStrings(result, "Hello, world!");
+}
+
+const Entity = struct {
+    id: u32,
+    name: []const u8,
+};
+
+fn create_entity(allocator: std.mem.Allocator, count: usize) ![]Entity {
+    return try allocator.alloc(Entity, count);
+}
+
+test "Allocating structs with fba" {
+    var buffer: [128]u8 = undefined;
+    var fba = std.heap.FixedBufferAllocator.init(&buffer);
+    const allocator = fba.allocator();
+
+    const entities = try create_entity(allocator, 3);
+    defer allocator.free(entities);
+
+    entities[0] = .{ .id = 1, .name = "Hero" };
+    entities[1] = .{ .id = 2, .name = "Villain" };
+    entities[2] = .{ .id = 3, .name = "James" };
+
+    try std.testing.expectEqual(entities[0].id, 1);
+    try std.testing.expectEqualStrings(entities[1].name, "Villain");
+}
+
+pub fn gpas() !void {
+    var gpa = std.heap.GeneralPurposeAllocator(.{
+        .safety = true,
+        .enable_memory_limit = true,
+        .retain_metadata = true,
+    }){};
+
+    // const gpa = std.heap.GeneralPurposeAllocator.init;
+
+    defer _ = gpa.deinit();
+    const allocator = gpa.allocator();
+
+    const memory = try allocator.alloc(u8, 512);
+    defer allocator.free(memory);
+
+    std.debug.print("Allocated {} bytes \n", .{memory.len});
+}
+
+pub fn page() !void {
+    // Page allocators
+    const allocator = std.heap.page_allocator;
+    const memo = try allocator.alloc(u8, 8192); // Allocate 2 pages on a 4 KB system
+
+    defer allocator.free(memo);
+
+    std.debug.print("Allocated {} bytes \n", .{memo.len});
+}
+
+pub fn are() !void {
+    // The arena allocator
+    var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
+
+    defer arena.deinit();
+    const allocator = arena.allocator();
+
+    // allocate memory
+    const memory1 = try allocator.alloc(u8, 100);
+    const memory2 = try allocator.alloc(u8, 200);
+
+    std.debug.print("Allocated {} and {} bytes \n", .{ memory1.len, memory2.len });
+    // No need to free individually; `defer arena.deinit()` will take care of everything
+}
+
+pub fn main() !void {
+    var arenas = std.heap.ArenaAllocator.init(std.heap.page_allocator);
+    defer arenas.deinit();
+
+    const allocator = arenas.allocator();
+
+    for ([_]usize{ 256, 512, 1024 }) |alloc_size| {
+        const memory = try allocator.alloc(u8, alloc_size);
+        std.debug.print("Allocated {} bytes\n", .{memory.len});
+
+        // Reset the arena to reuse memory
+        _ = arenas.reset(.retain_capacity);
+    }
 }
